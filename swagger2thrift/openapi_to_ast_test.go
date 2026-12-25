@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestConvertOpenAPIToIDLSchema(t *testing.T) {
@@ -15,7 +16,7 @@ func TestConvertOpenAPIToIDLSchema(t *testing.T) {
 	assert.Nil(t, err)
 	thrift, err := ConvertSpecsToThrift(dir)
 	assert.Nil(t, err)
-	writeFiles("testdata/thrifts", thrift)
+	writeFiles(t.TempDir(), thrift)
 }
 
 func TestConvertSpecsToThrift(t *testing.T) {
@@ -26,21 +27,30 @@ func TestConvertSpecsToThrift(t *testing.T) {
 	if err != nil {
 		panic(err)
 	}
-	writeFiles("testdata/thrifts", toThrift)
+	writeFiles(t.TempDir(), toThrift)
 }
 
-func Test_ConvertSpecsToThrift(t *testing.T) {
-	file, _ := os.ReadFile("testdata/swagger.json")
-	maps := make(map[string][]byte)
-	maps["swagger.json"] = file
-	toThrift, err := ConvertSpecsToThrift(maps)
-	if err != nil {
-		panic(err)
+func TestDeterministicFieldAndExceptionIDs(t *testing.T) {
+	for _, name := range []string{"swagger.json", "openapi.yaml"} {
+		t.Run(name, func(t *testing.T) {
+			spec, err := os.ReadFile(filepath.Join("testdata", name))
+			require.NoError(t, err)
+			input := map[string][]byte{"example" + filepath.Ext(name): spec}
+			first, err := ConvertSpecsToThrift(input)
+			require.NoError(t, err)
+			main := string(first[filepath.Join("example", "example.thrift")])
+			require.Contains(t, main, "1: required string alpha,")
+			require.Contains(t, main, "2: string middle,")
+			require.Contains(t, main, "3: string zulu,")
+			require.Contains(t, main, "throws (1: string error400, 2: string error404, 3: string error500)")
+
+			for i := 1; i < 20; i++ {
+				files, err := ConvertSpecsToThrift(input)
+				require.NoError(t, err)
+				require.Equal(t, first, files)
+			}
+		})
 	}
-	toThrift1, err := ConvertSpecsToThrift(maps)
-	s1 := string(toThrift1["fg_v2_infrastructure_controller_docs_swagger/fg_v2_infrastructure_controller_docs_swagger.thrift"])
-	s := string(toThrift["fg_v2_infrastructure_controller_docs_swagger/fg_v2_infrastructure_controller_docs_swagger.thrift"])
-	assert.Equal(t, s, s1)
 }
 
 func writeFiles(outputDir string, generatedFiles map[string][]byte) {

@@ -33,6 +33,16 @@ func isTypedefCandidate(schema *Schema) bool {
 	}
 }
 
+// sortedKeys keeps Thrift IDs independent of Go map iteration order.
+func sortedKeys[V any](m map[string]V) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
 func (c *Converter) processSchemas(schemas map[string]*Schema) {
 	if schemas == nil {
 		return
@@ -128,14 +138,9 @@ func (c *Converter) processSchemas(schemas map[string]*Schema) {
 				requiredMap[fieldName] = true
 			}
 
-			propNames := make([]string, 0, len(finalSchema.Properties))
-			for propName := range finalSchema.Properties {
-				propNames = append(propNames, propName)
-			}
-
 			fieldID := 1
 			usedNames := make(map[string]bool)
-			for _, propName := range propNames {
+			for _, propName := range sortedKeys(finalSchema.Properties) {
 				propSchema := finalSchema.Properties[propName]
 				required := "optional"
 				if requiredMap[propName] {
@@ -329,7 +334,8 @@ func (c *Converter) processPathsV2(paths map[string]*SwaggerPathItem) error {
 }
 func (c *Converter) processParamsAndBodyV3(params []*Parameter, reqBody *RequestBody, responses map[string]*Response, parentName string) ([]idl_ast.Field, []idl_ast.Field) {
 	var astThrows []idl_ast.Field
-	for code, resp := range responses {
+	for _, code := range sortedKeys(responses) {
+		resp := responses[code]
 		if !strings.HasPrefix(code, "2") {
 			if resp.Content != nil {
 				if mediaType, ok := resp.Content["application/json"]; ok {
@@ -427,7 +433,8 @@ func (c *Converter) processParamsAndBodyV3(params []*Parameter, reqBody *Request
 
 func (c *Converter) processParamsV2(params []*SwaggerParameter, responses map[string]*SwaggerResponse, parentName string) ([]idl_ast.Field, []idl_ast.Field) {
 	var astThrows []idl_ast.Field
-	for code, resp := range responses {
+	for _, code := range sortedKeys(responses) {
+		resp := responses[code]
 		if !strings.HasPrefix(code, "2") {
 			if resp.Schema != nil {
 				astThrows = append(astThrows, idl_ast.Field{
