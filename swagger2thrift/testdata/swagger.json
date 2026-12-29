@@ -1,0 +1,27 @@
+{
+  "swagger": "2.0",
+  "info": {"title": "Example", "version": "1"},
+  "definitions": {
+    "Item": {
+      "type": "object",
+      "required": ["alpha"],
+      "properties": {
+        "zulu": {"type": "string"},
+        "middle": {"type": "string"},
+        "alpha": {"type": "string"}
+      }
+    }
+  },
+  "paths": {
+    "/item": {
+      "get": {
+        "responses": {
+          "500": {"description": "Server error", "schema": {"type": "string"}},
+          "200": {"description": "OK", "schema": {"$ref": "#/definitions/Item"}},
+          "404": {"description": "Not found", "schema": {"type": "string"}},
+          "400": {"description": "Bad request", "schema": {"type": "string"}}
+        }
+      }
+    }
+  }
+}
